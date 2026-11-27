@@ -1,0 +1,697 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Le recul du littoral corse</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Spectral:ital,wght@1,400;1,500&display=swap">
+<style>
+/* Layout : panneau de lecture fixe à gauche (zones, sources), carte plein cadre à droite.
+   Une loupe dorée suit la souris, grossit la côte et sort les valeurs en étiquettes.
+   Thème de jour unique, choisi volontairement. Étiquettes en italique pour la mer et les régions, comme sur une carte marine. */
+:root{
+  color-scheme: light;
+  --paper:#fbf8f1; --paper-2:#f3eee2; --ink:#14303a; --muted:#5c6f74; --rule:#e3ddcf;
+  --sea:#5b9bb8; --land:#f6f0e1; --sea-ink:#24586b;
+  --long:#f2b26b; --recent:#c8321d; --gain-long:#a9dcc4; --gain:#0f7a5f;
+  --c-np:#d9d3c3; --c-works:#4a5359; --c-port:#8b9599; --c-miss:#bdb6a6;
+  --r1:#f6c453; --r2:#ef8a2f; --r3:#d63d24; --r4:#7d1420;
+  --g1:#9ed7bd; --g2:#43a587; --g3:#0d6b55;
+  --focus:#0f6f93;
+  --f-display:"Bricolage Grotesque",ui-sans-serif,system-ui,sans-serif;
+  --f-body:"IBM Plex Sans",ui-sans-serif,system-ui,sans-serif;
+  --f-data:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --f-carto:"Spectral",Georgia,"Times New Roman",serif;
+}
+html,body{height:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--f-body);font-size:14px;line-height:1.5}
+[hidden]{display:none!important}
+.app{display:grid;grid-template-columns:minmax(320px,370px) 1fr;height:100%}
+
+/* Panneau */
+aside{background:var(--paper);border-right:1px solid var(--rule);overflow-y:auto;display:flex;flex-direction:column;min-width:0;z-index:2;box-shadow:6px 0 24px -18px rgba(20,48,58,.5)}
+.pad{padding-left:max(22px,env(safe-area-inset-left,0px));padding-right:22px}
+header{padding-block:24px 18px;display:flex;flex-direction:column;gap:10px;border-bottom:1px solid var(--rule)}
+.eyebrow{font-family:var(--f-data);font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:0}
+h1{font-family:var(--f-display);font-weight:800;font-size:2rem;line-height:1;letter-spacing:-.02em;margin:0;text-wrap:balance}
+h1 span{color:var(--recent)}
+p{margin:0}
+.lede{color:#34505a;font-size:.92rem}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:4px}
+.kpi b{display:block;font-family:var(--f-display);font-weight:800;font-size:1.45rem;line-height:1;font-variant-numeric:tabular-nums}
+.kpi span{display:block;font-size:.72rem;color:var(--muted);line-height:1.3;margin-top:4px}
+.kpi.hot b{color:var(--recent)}
+.sec{padding-block:16px;border-bottom:1px solid var(--rule);display:flex;flex-direction:column;gap:10px}
+.sec-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+h2{font-family:var(--f-display);font-weight:700;font-size:1rem;margin:0}
+.hint{font-size:.72rem;color:var(--muted);text-align:right}
+.zones{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.zrow{display:grid;grid-template-columns:1fr 92px 44px;gap:10px;align-items:center;width:100%;background:none;border:0;border-top:1px solid var(--rule);padding:8px 4px;font:inherit;color:inherit;text-align:left;cursor:pointer;border-radius:0}
+.zones li:first-child .zrow{border-top:0}
+.zrow:hover,.zrow[aria-expanded="true"]{background:var(--paper-2)}
+.zrow .nm{font-weight:500;font-size:.86rem}
+.zrow .bar{height:6px;background:var(--c-np);border-radius:3px;overflow:hidden;display:block}
+.zrow .bar i{display:block;height:100%;background:var(--recent);border-radius:3px}
+.zrow .v{font-family:var(--f-data);font-size:.78rem;text-align:right;font-variant-numeric:tabular-nums}
+.zdetail{background:var(--paper-2);padding:4px 12px 14px;display:flex;flex-direction:column;gap:10px;font-size:.84rem}
+.zdetail .k3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.zdetail .k3 b{display:block;font-family:var(--f-display);font-weight:700;font-size:1.15rem;line-height:1.1;font-variant-numeric:tabular-nums}
+.zdetail .k3 span{display:block;font-size:.68rem;color:var(--muted);line-height:1.25}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:500 .76rem var(--f-body);border:1px solid var(--rule);background:var(--paper);color:var(--ink);border-radius:999px;padding:3px 10px;cursor:pointer}
+.chip small{font-family:var(--f-data);color:var(--recent);margin-left:4px}
+.chip:hover{border-color:var(--ink)}
+details{border-bottom:1px solid var(--rule)}
+summary{cursor:pointer;padding-block:14px;font-family:var(--f-display);font-weight:700;font-size:1rem;list-style:none;display:flex;justify-content:space-between}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-family:var(--f-data);color:var(--muted)}
+details[open] summary::after{content:"−"}
+.body{display:flex;flex-direction:column;gap:10px;padding-bottom:14px;font-size:.84rem}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;font-size:.82rem;margin:0}
+.facts dt{font-family:var(--f-data);font-size:.66rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding-top:3px}
+.facts dd{margin:0}
+.verdict{background:#e6f2ec;border-radius:8px;padding:10px 12px}
+.caveat{background:#fbece4;border-radius:8px;padding:10px 12px}
+.foot{padding-block:14px 22px;font-size:.72rem;color:var(--muted);display:flex;flex-direction:column;gap:4px}
+a{color:var(--focus)}
+button:focus-visible,summary:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+
+/* Carte */
+main{position:relative;overflow:hidden;background:var(--sea);min-width:0}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas.fish{cursor:crosshair}
+canvas.drag{cursor:grabbing}
+.ctrl{position:absolute;top:14px;right:max(14px,calc(env(safe-area-inset-right,0px) + 14px));display:flex;flex-direction:column;gap:8px;align-items:flex-end;max-width:calc(100% - 28px)}
+.panel{background:rgba(251,248,241,.94);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:12px;padding:10px;box-shadow:0 10px 28px -12px rgba(14,52,66,.5);display:grid;grid-template-columns:auto auto;gap:7px 10px;align-items:center}
+.panel .lab{font-family:var(--f-data);font-size:.64rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+.seg{display:flex;background:var(--paper-2);border-radius:999px;padding:2px}
+.seg button{border:0;background:transparent;color:var(--ink);font:500 .76rem var(--f-body);padding:5px 10px;border-radius:999px;cursor:pointer;white-space:nowrap}
+.seg button[aria-pressed="true"]{background:var(--ink);color:#fff}
+.seg.off{opacity:.4;pointer-events:none}
+.tools{display:flex;gap:8px}
+.tools > *{display:flex;background:rgba(251,248,241,.94);border-radius:10px;overflow:hidden;box-shadow:0 10px 28px -12px rgba(14,52,66,.5)}
+.tools button{height:34px;min-width:34px;border:0;background:transparent;color:var(--ink);font:500 1rem var(--f-data);cursor:pointer;padding:0 8px}
+.tools .zoom button+button{border-left:1px solid var(--rule)}
+.tools .fishbtn{font:500 .78rem var(--f-body);gap:6px;align-items:center}
+.tools .fishbtn[aria-pressed="true"]{background:var(--ink);color:#fff}
+.legend{position:absolute;left:14px;bottom:14px;background:rgba(251,248,241,.94);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:10px;padding:9px 12px;box-shadow:0 10px 28px -12px rgba(14,52,66,.5);font-size:.74rem;display:flex;flex-direction:column;gap:6px;max-width:min(340px,calc(100% - 28px))}
+.legend .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.legend .sw{display:inline-block;width:22px;border-radius:2px}
+.legend .ramp{display:flex;gap:2px}
+.legend .ramp i{display:block;width:26px;height:8px}
+.legend .ticks{display:flex;gap:2px;font-family:var(--f-data);font-size:.62rem;color:var(--muted)}
+.legend .ticks span{width:26px;text-align:center}
+.legend .scl{height:4px;display:inline-block;border-radius:1px}
+.legend .note{color:var(--muted);font-size:.7rem;line-height:1.35}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:#fff;font-size:.76rem;padding:6px 9px;border-radius:6px;white-space:nowrap;transform:translate(16px,-125%);font-variant-numeric:tabular-nums;box-shadow:0 6px 16px -6px rgba(0,0,0,.4);z-index:5}
+.detail{position:absolute;right:max(14px,calc(env(safe-area-inset-right,0px) + 14px));bottom:14px;width:min(330px,calc(100% - 28px));box-sizing:border-box;background:var(--paper);border-radius:12px;padding:14px 16px 16px;box-shadow:0 18px 40px -16px rgba(14,52,66,.55);display:flex;flex-direction:column;gap:9px;z-index:4}
+.detail h3{font-family:var(--f-display);font-weight:800;font-size:1.15rem;margin:0;padding-right:30px}
+.detail .close{position:absolute;top:6px;right:6px;width:30px;height:30px;border:0;background:none;color:var(--muted);font-size:1.3rem;cursor:pointer;border-radius:6px}
+.detail table{border-collapse:collapse;width:100%;font-size:.78rem}
+.detail th{text-align:left;font-weight:500;color:var(--muted);padding:3px 0;font-size:.64rem;text-transform:uppercase;letter-spacing:.05em}
+.detail th.r,.detail td.v{text-align:right}
+.detail td{padding:6px 0;border-top:1px solid var(--rule);font-variant-numeric:tabular-nums;vertical-align:top}
+.detail td.v{font-family:var(--f-data);white-space:nowrap;padding-left:8px}
+.detail .id{font:.66rem var(--f-data);color:var(--muted);word-break:break-all}
+.small{font-size:.76rem;color:var(--muted)}
+.loading{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--f-data);font-size:.8rem;color:#fff}
+
+@media (max-width:860px){
+  .app{grid-template-columns:1fr;grid-template-rows:64vh auto;height:auto}
+  main{grid-row:1}
+  aside{grid-row:2;overflow:visible;border-right:0;box-shadow:none}
+  .pad{padding-right:max(16px,env(safe-area-inset-right,0px));padding-left:max(16px,env(safe-area-inset-left,0px))}
+  .panel{grid-template-columns:1fr;gap:4px}
+  .panel .lab{display:none}
+  .legend{bottom:auto;top:14px;max-width:44%}
+  .legend .extra{display:none}
+}
+</style>
+
+<div class="app">
+  <aside>
+    <header class="pad">
+      <p class="eyebrow">Corse · 1950 → 2020 · Cerema</p>
+      <h1>Le recul du littoral <span>corse</span></h1>
+      <p class="lede">Soixante-dix ans de photos aériennes montrent où la côte recule. Sur la carte, plus un trait est long, plus le recul est rapide. Promenez la loupe sur la côte pour lire les valeurs.</p>
+      <div class="kpis">
+        <div class="kpi"><b id="k-km">–</b><span>de côte mesurés, tous les 50 m</span></div>
+        <div class="kpi"><b id="k-np">–</b><span>sans évolution perceptible</span></div>
+        <div class="kpi hot"><b id="k-p2">–</b><span>en recul depuis 2000</span></div>
+      </div>
+    </header>
+    <section class="sec pad">
+      <div class="sec-h"><h2>Les 12 zones du littoral</h2><span class="hint">% de côte en recul, 2000–2020</span></div>
+      <ul class="zones" id="zones"></ul>
+    </section>
+    <details class="pad">
+      <summary>Recul et avancée côte à côte ?</summary>
+      <div class="body">
+        <p>Oui, c’est normal. Le sable ne disparaît pas seulement : il se déplace. Les vagues le poussent le long du rivage (la dérive littorale). Une même plage peut donc maigrir à un bout et grossir à l’autre, à quelques centaines de mètres d’écart.</p>
+        <p>Les embouchures bougent aussi : un fleuve dépose du sable d’un côté de son lit et en prend de l’autre. Un port ou une digue bloque le sable en amont, qui avance, et en prive l’aval, qui recule.</p>
+        <p>Enfin, la période compte : une plage peut avoir avancé entre 1950 et 2000, puis reculé depuis. C’est pourquoi la carte distingue 1950–2020 et 2000–2020.</p>
+        <p class="small">Sur la carte, chaque tronçon vu de loin résume des dizaines de profils de 50 m. En mode Couleurs, il prend la couleur de sa tendance dominante.</p>
+      </div>
+    </details>
+    <details class="pad">
+      <summary>D’où viennent les données ?</summary>
+      <div class="body">
+        <dl class="facts">
+          <dt>Source</dt><dd>Indicateur national de l’érosion côtière (INEC), mise à jour 2026, produit par le <strong>Cerema</strong> pour le ministère de la Transition écologique. Données publiques, Licence Ouverte.</dd>
+          <dt>Mesure</dt><dd>Le trait de côte est tracé sur des photographies aériennes de plusieurs années. En Corse : 1948 ou 1951, parfois 1982, puis 2002, 2011 et 2019.</dd>
+          <dt>Calcul</dt><dd>Un profil tous les 50 m. Le taux est une régression pondérée par l’incertitude de chaque trait (méthode WLS).</dd>
+          <dt>Corse</dt><dd>89 % des traits tracés par le Cerema, 11 % avec le Réseau d’observation du littoral de Corse (BRGM).</dd>
+        </dl>
+        <p class="verdict"><b>Fiable pour les grandes tendances.</b> C’est la référence nationale officielle, avec une méthode publiée et identique partout. Un écart plus petit que l’erreur de mesure est classé « non perceptible » et n’est pas compté comme du recul.</p>
+        <p class="caveat"><b>À savoir :</b> ce sont des évolutions passées, pas une prévision. Une photo saisit la plage un jour donné, parfois juste après une tempête. L’INEC ne remplace pas les études locales, comme celles du ROL Corse.</p>
+      </div>
+    </details>
+    <div class="foot pad">
+      <span>Données : Cerema, <a href="https://www.data.gouv.fr/datasets/6ad9eb466ec242fe5671d6fc" target="_blank" rel="noopener">INEC 2026 sur data.gouv.fr</a>, Licence Ouverte.</span>
+      <span>Contours : IGN Admin Express via geo.api.gouv.fr.</span>
+    </div>
+  </aside>
+
+  <main id="map">
+    <canvas id="cv" aria-label="Carte du littoral corse : recul du trait de côte par tronçon"></canvas>
+    <div class="loading" id="loading">Chargement de 17 257 profils…</div>
+    <div class="ctrl">
+      <div class="panel">
+        <span class="lab">Affichage</span>
+        <div class="seg" id="g-viz" role="group" aria-label="Affichage"><button data-v="bars" aria-pressed="true">Barres</button><button data-v="color" aria-pressed="false">Couleurs</button></div>
+        <span class="lab">Phénomène</span>
+        <div class="seg" id="g-mode" role="group" aria-label="Phénomène"><button data-v="recul" aria-pressed="true">Recul</button><button data-v="avance" aria-pressed="false">Avancée</button></div>
+        <span class="lab">Période</span>
+        <div class="seg" id="g-per" role="group" aria-label="Période"><button data-v="both" aria-pressed="true">Les deux</button><button data-v="0" aria-pressed="false">1950–2020</button><button data-v="2" aria-pressed="false">2000–2020</button></div>
+      </div>
+      <div class="tools">
+        <div><button class="fishbtn" id="fishbtn" aria-pressed="true" title="Afficher la loupe sous la souris"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="7" cy="7" r="5.2"/><circle cx="7" cy="7" r="1.4" fill="currentColor" stroke="none"/></svg>Loupe</button></div>
+        <div class="zoom"><button id="zin" aria-label="Zoomer">+</button><button id="zout" aria-label="Dézoomer">−</button><button id="zreset" aria-label="Revenir à toute l’île">⤢</button></div>
+      </div>
+    </div>
+    <div class="legend" id="legend"></div>
+    <div class="tip" id="tip" hidden></div>
+    <div class="detail" id="detail" hidden></div>
+  </main>
+</div>
+
+<script>
+(() => {
+const R = 20037508.342789244;
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d'), main = document.getElementById('map');
+const tip = document.getElementById('tip'), detail = document.getElementById('detail');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const C = {}; const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+['--land','--ink','--sea-ink','--long','--recent','--gain','--gain-long','--c-np','--c-works','--c-port','--c-miss','--r1','--r2','--r3','--r4','--g1','--g2','--g3','--focus'].forEach(n => C[n] = css(n));
+const fmt = (v, d=2) => Number(v).toLocaleString('fr-FR', {minimumFractionDigits:d, maximumFractionDigits:d});
+const pc = v => Math.round(v*100) + ' %';
+const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+let D, W = 0, H = 0, dpr = 1, fitK = 1, view = {k:1,x:0,y:0}, flight = null;
+const st = {viz:'bars', mode:'recul', per:'both'};
+let sel = null, hits = [], hiZone = -1, openZone = -1;
+// loupe : petit cercle doré qui suit la souris, grossit la côte et sort les valeurs en étiquettes
+const lens = {on:true, show:false, x:0, y:0, mx:0, my:0, r:50, mag:4, amt:0, t0:0, from:0};
+const GOLD = '#b07d12', GOLD_LIGHT = '#e6c46a';
+const LEADS = {
+  plaine: "Côte basse et sableuse : des lidos séparent la mer des étangs de Diana et d’Urbino, entre les embouchures du Tavignano et du Fium’Orbu. C’est ici que la Corse perd le plus de terrain.",
+  casinca: "Des plages rectilignes presque ininterrompues, sans falaise pour freiner la mer.",
+  bastia: "Le cordon sableux de la Marana sépare l’étang de Biguglia de la mer, jusqu’à l’embouchure du Golo. Une partie du linéaire est protégée par des ouvrages.",
+  pv: "Un golfe de granite festonné de plages (Palombaggia, Santa Giulia, Pinarellu). Les rochers tiennent, les plages reculent plus nettement depuis 2000.",
+  bonif: "Falaises calcaires et côtes granitiques : l’essentiel du linéaire ne bouge pas à l’échelle de la photo aérienne.",
+  valinco: "Le fond du golfe, autour de Propriano et d’Olmeto, rassemble l’essentiel des plages et du recul.",
+  ajaccio: "Plages urbaines et péri-urbaines d’Ajaccio et de la rive sud du golfe, en partie fixées par des ouvrages.",
+  sagone: "Côte rocheuse ponctuée de plages d’embouchure, comme celle du Liamone.",
+  porto: "Roches rouges de Scandola et granite des calanques de Piana : la côte la plus stable de l’île.",
+  balagne: "Côte rocheuse entrecoupée de grandes plages, à Calvi et à Lumio.",
+  agriates: "Le désert des Agriates et ses plages isolées, puis le fond du golfe de Saint-Florent.",
+  cap: "Côte schisteuse et escarpée, avec de petites plages de poche. À Nonza, la plage de galets noirs formée par les déblais de l’ancienne mine d’amiante de Canari recule depuis la fermeture de la mine."
+};
+// villes : [nom, lon, lat, rang]
+const TOWNS = [
+  ['Bastia',9.4509,42.6977,1],['Ajaccio',8.7369,41.9192,1],
+  ['Porto-Vecchio',9.2795,41.5912,2],['Calvi',8.7570,42.5675,2],['Bonifacio',9.1592,41.3874,2],['L’Île-Rousse',8.9381,42.6343,2],
+  ['Propriano',8.9036,41.6757,2],['Aléria',9.5126,42.1028,2],['Saint-Florent',9.3028,42.6815,2],
+  ['Porto',8.7044,42.2649,3],['Solenzara',9.4022,41.8556,3],['Macinaggio',9.4500,42.9620,3],['Ghisonaccia',9.4050,42.0150,3],
+  ['Moriani-Plage',9.5280,42.3830,3],['Porticcio',8.7900,41.8850,3],['Sagone',8.6980,42.1150,3],['Cargèse',8.5960,42.1350,3],
+  ['Galéria',8.6490,42.4080,3],['Erbalunga',9.4770,42.7730,3],['Centuri',9.3500,42.9660,3],['Nonza',9.3440,42.7850,3],
+  ['Algajola',8.8600,42.6100,3],['Pinarellu',9.3830,41.6720,3],['Tizzano',8.8550,41.5400,3]
+];
+// mers : [nom, lon, lat, rotation]
+const SEAS = [['Mer Tyrrhénienne',9.98,42.2,Math.PI/2],['Mer Méditerranée',8.14,42.05,-Math.PI/2],['Mer Ligure',8.95,43.12,0],['Bouches de Bonifacio',9.22,41.28,0]];
+const ll2u = (lon, lat) => { const X = lon*R/180, Y = Math.log(Math.tan(Math.PI/4 + lat*Math.PI/360))*R/Math.PI; return [(X-D.ox)/D.K, (D.oy-Y)/D.K]; };
+
+/* ---------- Panneau des zones ---------- */
+function buildPanel(){
+  const s = D.stats, n = s.n;
+  document.getElementById('k-km').textContent = s.km + ' km';
+  document.getElementById('k-np').textContent = pc(s.cats2[2]/n);
+  document.getElementById('k-p2').textContent = pc(s.cats2[0]/n);
+  const order = D.zones.map((z,i) => i).sort((a,b) => D.zones[b].p2 - D.zones[a].p2);
+  const ul = document.getElementById('zones');
+  ul.innerHTML = order.map(i => { const z = D.zones[i]; return `<li data-z="${i}">
+    <button class="zrow" aria-expanded="false" data-z="${i}"><span class="nm">${esc(z.name)}</span><span class="bar"><i style="width:${(z.p2*100).toFixed(1)}%"></i></span><span class="v">${pc(z.p2)}</span></button>
+    <div class="zdetail" hidden>
+      <p>${LEADS[z.id] || ''}</p>
+      <div class="k3">
+        <div><b>${z.km} km</b><span>de côte, dont ${pc(z.beach)} de plages</span></div>
+        <div><b>${pc(z.p0)}</b><span>en recul sur 1950–2020</span></div>
+        <div><b style="color:var(--recent)">${fmt(z.max2,1)} m/an</b><span>recul max (${esc(z.maxcom || '–')})</span></div>
+      </div>
+      ${z.top.length ? `<div class="chips">${z.top.map(([c,k]) => `<button class="chip" data-com="${esc(c)}">${esc(c)}<small>${k}</small></button>`).join('')}</div><p class="small">Communes au plus grand nombre de profils en recul. Cliquez pour zoomer.</p>` : ''}
+    </div></li>`; }).join('');
+  ul.addEventListener('click', e => {
+    const c = e.target.closest('[data-com]'); if (c) { flyToCommune(c.dataset.com); return; }
+    const b = e.target.closest('.zrow'); if (b) toggleZone(+b.dataset.z);
+  });
+  ul.addEventListener('mouseover', e => { const li = e.target.closest('li[data-z]'); const z = li ? +li.dataset.z : -1; if (z !== hiZone) { hiZone = z; redraw(); } });
+  ul.addEventListener('mouseleave', () => { hiZone = -1; redraw(); });
+}
+function toggleZone(i, fromMap){
+  const was = openZone === i && !fromMap;
+  document.querySelectorAll('#zones li').forEach(li => { const on = +li.dataset.z === i && !was; li.querySelector('.zrow').setAttribute('aria-expanded', on); li.querySelector('.zdetail').hidden = !on; });
+  openZone = was ? -1 : i;
+  if (openZone >= 0) {
+    flyTo(D.zones[i].bbox, 0.85);
+    const li = document.querySelector(`#zones li[data-z="${i}"]`); if (fromMap && li) li.scrollIntoView({block:'nearest', behavior: reduce ? 'auto' : 'smooth'});
+  } else flyTo([0,0,D.W,D.H], 0.95);
+}
+
+/* ---------- Vue et animation ---------- */
+function resize(){
+  const r = main.getBoundingClientRect(); dpr = devicePixelRatio || 1; W = r.width; H = r.height;
+  cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr);
+  if (!D) return;
+  const first = fitK === 1; fitK = Math.min(W/D.W, H/D.H)*0.95;
+  if (first) view = target([0,0,D.W,D.H], 0.95);
+  redraw();
+}
+function target(b, pad){
+  const w = Math.max(b[2]-b[0], 30), h = Math.max(b[3]-b[1], 30);
+  const k = Math.min(fitK*90, Math.min(W/w, H/h)*pad);
+  return {k, x: W/2 - (b[0]+b[2])/2*k, y: H/2 - (b[1]+b[3])/2*k};
+}
+function flyTo(b, pad=0.85){
+  const to = target(b, pad);
+  if (reduce) { view = to; redraw(); return; }
+  const from = {...view}, t0 = performance.now(), dur = 1200;
+  const cF = [(W/2-from.x)/from.k, (H/2-from.y)/from.k], cT = [(W/2-to.x)/to.k, (H/2-to.y)/to.k];
+  const lF = Math.log(from.k), lT = Math.log(to.k);
+  const dip = Math.min(1, Math.hypot(cT[0]-cF[0], cT[1]-cF[1])*Math.min(from.k,to.k)/Math.max(W,H)*0.8);
+  flight = now => {
+    const t = Math.min(1,(now-t0)/dur), e = t<.5 ? 4*t*t*t : 1-Math.pow(-2*t+2,3)/2;
+    const k = Math.exp(lF+(lT-lF)*e - dip*Math.sin(Math.PI*e));
+    const cx = cF[0]+(cT[0]-cF[0])*e, cy = cF[1]+(cT[1]-cF[1])*e;
+    view = {k, x: W/2-cx*k, y: H/2-cy*k};
+    if (t >= 1) { view = to; flight = null; }
+  };
+  loop();
+}
+function flyToCommune(name){
+  const b = [1e9,1e9,-1e9,-1e9];
+  for (const s of D.fine) if (s.com === name) { b[0]=Math.min(b[0],s.x); b[1]=Math.min(b[1],s.y); b[2]=Math.max(b[2],s.x); b[3]=Math.max(b[3],s.y); }
+  if (b[0] < 1e9) flyTo(b, 0.5);
+}
+let raf = 0, fb = 0;
+function loop(){
+  if (raf) return;
+  const tick = () => {
+    if (!raf) return; cancelAnimationFrame(raf); clearTimeout(fb); raf = 0;
+    const now = performance.now(); if (flight) flight(now);
+    const tgt = lens.on && lens.show ? 1 : 0;
+    if (tgt !== lens.goal) { lens.goal = tgt; lens.t0 = now; lens.from = lens.amt; }
+    const t = reduce ? 1 : Math.min(1, (now - lens.t0)/200);
+    lens.amt = lens.from + (tgt - lens.from)*(1 - Math.pow(1-t, 3));
+    // la loupe glisse vers le point de côte visé
+    const f = reduce ? 1 : 0.35; lens.x += (lens.mx - lens.x)*f; lens.y += (lens.my - lens.y)*f;
+    const easing = t < 1 || Math.abs(lens.mx - lens.x) + Math.abs(lens.my - lens.y) > 0.5;
+    draw(); if (flight || easing) loop();
+  };
+  raf = requestAnimationFrame(tick); fb = setTimeout(tick, 60);
+}
+const redraw = loop;
+
+/* ---------- Données : tronçons à plusieurs échelles ---------- */
+// strip : [x, y, cat, taux 2000-20, taux 1950-2020, dx, dy, zone, m 2000-20, m 1950-2020] ; négatif = recul
+// un profil = 50 m au sol ≈ 0,675 unité carte (Mercator à 42°N)
+const NS = [40, 20, 4, 1], chunks = {};
+function level(k, minPx){ for (let i = NS.length-1; i >= 0; i--) { const sp = NS[i]*0.675*k; if (sp >= minPx || i === 0) return {N:NS[i], sp}; } }
+function buildChunks(){
+  const S = D.strip;
+  for (const N of NS) {
+    const out = []; let cur = null;
+    for (let i = 0; i < S.length; i++) {
+      const p = S[i], q = S[i-1], near = q && p[7] === q[7] && Math.abs(p[0]-q[0]) + Math.abs(p[1]-q[1]) <= 2.2;
+      if (!cur || !near || cur.own.length >= N) { if (cur && near) cur.idx.push(i); cur = {z:p[7], own:[i], idx:[i]}; out.push(cur); }
+      else { cur.own.push(i); cur.idx.push(i); }
+    }
+    for (const c of out) summarize(c);
+    chunks[N] = out;
+  }
+}
+function summarize(c){
+  const S = D.strip; let x=0, y=0, dx=0, dy=0;
+  c.r0 = c.r2 = c.a0 = c.a2 = 0; c.sr = [0,0]; c.sa = [0,0]; let br = -1, ba = -1;
+  for (const i of c.own) {
+    const s = S[i]; x += s[0]; y += s[1]; dx += s[5]; dy += s[6];
+    if (s[3] < 0) c.r2 = Math.max(c.r2, -s[3]); if (s[3] > 0) c.a2 = Math.max(c.a2, s[3]);
+    if (s[4] < 0) c.r0 = Math.max(c.r0, -s[4]); if (s[4] > 0) c.a0 = Math.max(c.a0, s[4]);
+    // empilement : distance perdue (ou gagnée) 1950-2000, puis 2000-2020, pour le profil le plus touché
+    const tr = s[9] < 0 ? -s[9] : 0, rr = s[8] < 0 ? -s[8] : 0, totR = Math.max(tr, rr);
+    if (totR > br) { br = totR; c.sr = [Math.max(0, tr - rr), rr]; }
+    const ta = s[9] > 0 ? s[9] : 0, ra = s[8] > 0 ? s[8] : 0, totA = Math.max(ta, ra);
+    if (totA > ba) { ba = totA; c.sa = [Math.max(0, ta - ra), ra]; }
+  }
+  const n = c.own.length, L = Math.hypot(dx, dy) || 1;
+  c.x = x/n; c.y = y/n; c.dx = dx/L; c.dy = dy/L;
+  c.col2 = chunkColor(c.own, '2'); c.col0 = chunkColor(c.own, '0');
+}
+function chunkColor(idx, P){
+  const S = D.strip, k = P === '2' ? 3 : 4; let nr = 0, na = 0, nn = 0, nw = 0, np = 0, nm = 0; const rv = [], av = [];
+  for (const i of idx) { const s = S[i], v = s[k], cat = s[2];
+    if (v < 0) { nr++; rv.push(-v); } else if (v > 0) { na++; av.push(v); }
+    else if (P === '2' && cat === 3) nw++; else if (P === '2' && cat === 4) np++; else if (P === '2' && cat === 5) nm++; else nn++; }
+  const max = Math.max(nr, na, nn, nw, np, nm), med = a => { a.sort((x,y) => x-y); return a[Math.floor(a.length/2)]; };
+  if (nr === max) { const m = med(rv); return m < 0.5 ? 'r1' : m < 1.5 ? 'r2' : m < 3 ? 'r3' : 'r4'; }
+  if (na === max) { const m = med(av); return m < 0.5 ? 'g1' : m < 1.5 ? 'g2' : 'g3'; }
+  if (nw === max) return 'c-works'; if (np === max) return 'c-port'; if (nm === max) return 'c-miss';
+  return 'c-np';
+}
+// valeur affichée d'un tronçon selon les réglages : [total, part 1950-2000, part 2000-2020] en mètres, ou un taux
+const CAP = 2.5, CAPM = 80;
+function value(c){
+  const key = st.mode === 'recul' ? 'r' : 'a';
+  if (st.per === 'both') { const s = key === 'r' ? c.sr : c.sa; return {stack:true, early:s[0], recent:s[1], total:s[0]+s[1]}; }
+  const v = c[key + st.per]; return {stack:false, total:v};
+}
+const pxRate = k => 20*Math.min(2.2, Math.pow(k/fitK, 0.33));
+const pxMetre = k => pxRate(k)/22; // 22 m ≈ la longueur de 1 m/an
+
+/* ---------- Rendu ---------- */
+let landP, ringP = [];
+function background(v){
+  const g = ctx.createLinearGradient(0,0,W*.4,H); g.addColorStop(0,'#6aa8c2'); g.addColorStop(1,'#4f8fae');
+  ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+  ctx.save(); ctx.translate(v.x, v.y); ctx.scale(v.k, v.k);
+  ['#78b2c8','#93c4d3','#b0d6de','#cfe8e6'].forEach((c,j) => { const r = ringP[ringP.length-1-j]; if (r) { ctx.fillStyle = c; ctx.fill(r); } });
+  ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 0.9/v.k; ctx.setLineDash([6/v.k,5/v.k]); ctx.stroke(ringP[1]); ctx.setLineDash([]);
+  ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 3/v.k; ctx.lineJoin = 'round'; ctx.stroke(landP);
+  ctx.save(); ctx.shadowColor = 'rgba(20,60,75,.35)'; ctx.shadowBlur = 14; ctx.shadowOffsetX = 3; ctx.shadowOffsetY = 5; ctx.fillStyle = C['--land']; ctx.fill(landP,'evenodd'); ctx.restore();
+  const lg = ctx.createLinearGradient(0,0,D.W,D.H); lg.addColorStop(0,'rgba(171,190,140,.28)'); lg.addColorStop(.55,'rgba(171,190,140,.10)'); lg.addColorStop(1,'rgba(214,190,150,.25)');
+  ctx.fillStyle = lg; ctx.fill(landP,'evenodd');
+  ctx.strokeStyle = '#8c8a7a'; ctx.lineWidth = 0.7/v.k; ctx.stroke(landP);
+  ctx.restore();
+}
+function draw(){
+  if (!D) return;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  const dimZone = hiZone >= 0 ? hiZone : openZone, isDim = z => dimZone >= 0 && z !== dimZone;
+  background(view);
+  placed = []; labelsSea();
+  hits = [];
+  if (st.viz === 'color') drawColor(view, isDim, true); else drawBars(view, isDim, true);
+  labelsLand(); labelsZones();
+  if (sel) { ctx.strokeStyle = C['--focus']; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sel.x*view.k+view.x, sel.y*view.k+view.y, 7, 0, 6.2832); ctx.stroke(); }
+  if (lens.amt > 0.02) drawLens();
+}
+function drawBars(v, isDim, record){
+  const k = v.k, Lv = level(k, record ? 6.5 : 4), list = chunks[Lv.N];
+  const w = Math.max(2.5, Math.min(record ? 18 : 9, Lv.sp*0.75)), PR = pxRate(k), PM = pxMetre(k), GAP = 2.5;
+  const rec = st.mode === 'recul';
+  const cA = rec ? C['--long'] : C['--gain-long'], cB = rec ? C['--recent'] : C['--gain'];
+  const groups = [[], []]; // tronçons atténués, puis actifs
+  for (const c of list) {
+    const val = value(c); if (!val.total) continue;
+    const X = c.x*k+v.x, Y = c.y*k+v.y; if (X < -250 || Y < -250 || X > W+250 || Y > H+250) continue;
+    const bx = X + c.dx*GAP, by = Y + c.dy*GAP;
+    let L, L1;
+    if (val.stack) { L = Math.min(val.total, CAPM)*PM; L1 = L*val.early/val.total; }
+    else { L = Math.min(val.total, CAP)*PR; L1 = st.per === '0' ? L : 0; }
+    const over = val.stack ? val.total > CAPM : val.total > CAP;
+    groups[isDim(c.z) ? 0 : 1].push([bx, by, c.dx, c.dy, L, L1, over, c]);
+    if (record && !isDim(c.z)) hits.push([bx, by, bx+c.dx*L, by+c.dy*L, c]);
+  }
+  ctx.lineCap = 'butt';
+  groups.forEach((g, gi) => {
+    ctx.globalAlpha = gi ? 1 : 0.2;
+    const seg = (from, to, col, lw) => { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); for (const b of g) { const a = from(b), e = to(b); if (e <= a) continue; ctx.moveTo(b[0]+b[2]*a, b[1]+b[3]*a); ctx.lineTo(b[0]+b[2]*e, b[1]+b[3]*e); } ctx.stroke(); };
+    seg(() => -1, b => b[4] + 1, 'rgba(255,255,255,.9)', w + 2);              // liseré
+    seg(() => 0, b => b[5], cA, w);                                            // 1950-2000 (ou 1950-2020 seul)
+    seg(b => st.per === 'both' && b[5] > 0 ? b[5] + Math.min(1.5, (b[4]-b[5])*0.3) : b[5], b => b[4], cB, w); // 2000-2020
+    ctx.setLineDash([3,3]); ctx.lineWidth = Math.max(1.5, w*0.5); ctx.strokeStyle = st.per === '0' ? cA : cB; ctx.beginPath();
+    for (const b of g) if (b[6]) { const e = b[4]; ctx.moveTo(b[0]+b[2]*e, b[1]+b[3]*e); ctx.lineTo(b[0]+b[2]*(e+14), b[1]+b[3]*(e+14)); }
+    ctx.stroke(); ctx.setLineDash([]);
+  });
+  ctx.globalAlpha = 1;
+  if (record) { const sb = document.getElementById('lg-scale'); if (sb) sb.style.width = (st.per === 'both' ? 20*PM : PR).toFixed(0)+'px'; }
+}
+function drawColor(v, isDim, record){
+  const k = v.k, Lv = level(k, 3), list = chunks[Lv.N], S = D.strip, P = st.per === '0' ? '0' : '2';
+  const base = Math.max(4, Math.min(14, 3 + k*0.8)), byCol = new Map(), dimL = [];
+  for (const c of list) {
+    const X = c.x*k+v.x, Y = c.y*k+v.y; if (X < -300 || Y < -300 || X > W+300 || Y > H+300) continue;
+    const pts = c.idx.map(i => [S[i][0]*k+v.x, S[i][1]*k+v.y]); if (pts.length === 1) pts.push([pts[0][0]+0.5, pts[0][1]]);
+    const it = {pts, col: C['--'+c['col'+P]]};
+    if (isDim(c.z)) dimL.push(it); else { if (!byCol.has(it.col)) byCol.set(it.col, []); byCol.get(it.col).push(it); }
+    if (record && !isDim(c.z)) hits.push([X, Y, X, Y, c]);
+  }
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const line = it => { ctx.beginPath(); it.pts.forEach((p,i) => i ? ctx.lineTo(p[0],p[1]) : ctx.moveTo(p[0],p[1])); ctx.stroke(); };
+  ctx.globalAlpha = 0.25; ctx.lineWidth = base; for (const it of dimL) { ctx.strokeStyle = it.col; line(it); }
+  ctx.globalAlpha = 1; ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = base + 3;
+  for (const arr of byCol.values()) for (const it of arr) line(it);
+  ctx.lineWidth = base; for (const [col, arr] of byCol) { ctx.strokeStyle = col; for (const it of arr) line(it); }
+}
+
+/* ---------- Loupe ---------- */
+// aimantée : si la souris passe près de la côte, la loupe se pose sur le point de côte le plus proche
+function aimLens(x, y, jump){
+  let best = null, bd = 70*70;
+  const list = chunks[4];
+  for (const c of list) { const X = c.x*view.k+view.x, Y = c.y*view.k+view.y, d = (X-x)**2 + (Y-y)**2; if (d < bd) { bd = d; best = [X, Y]; } }
+  const [tx, ty] = best || [x, y];
+  lens.mx = tx; lens.my = ty;
+  if (jump || lens.amt < 0.05) { lens.x = tx; lens.y = ty; }
+}
+function drawLens(){
+  const a = lens.amt, r = lens.r*(0.6 + 0.4*a), k2 = view.k*lens.mag;
+  const mx = (lens.x-view.x)/view.k, my = (lens.y-view.y)/view.k, lv = {k:k2, x: lens.x - mx*k2, y: lens.y - my*k2};
+  // valeurs sous la loupe
+  const rr = r/k2, cand = [];
+  for (const c of chunks[4]) { const d = Math.hypot(c.x-mx, c.y-my); if (d < rr*0.95) { const v = value(c); if (st.viz === 'bars' ? v.total > 0 : true) cand.push([c, v, d]); } }
+  cand.sort((p, q) => st.viz === 'bars' ? q[1].total - p[1].total : p[2] - q[2]);
+  const pick = cand.slice(0, 4);
+  // contenu grossi
+  ctx.save(); ctx.globalAlpha = a;
+  ctx.beginPath(); ctx.arc(lens.x, lens.y, r, 0, 6.2832); ctx.save(); ctx.shadowColor = 'rgba(10,30,40,.45)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 6; ctx.fillStyle = '#cfe8e6'; ctx.fill(); ctx.restore();
+  ctx.save(); ctx.clip(); background(lv); if (st.viz === 'color') drawColor(lv, () => false, false); else drawBars(lv, () => false, false); ctx.restore();
+  // traits de rappel et étiquettes
+  if (pick.length && a > 0.6) callouts(pick, lv, r);
+  // monture dorée
+  ctx.lineWidth = 7; ctx.strokeStyle = GOLD; ctx.beginPath(); ctx.arc(lens.x, lens.y, r + 3.5, 0, 6.2832); ctx.stroke();
+  ctx.lineWidth = 1.5; ctx.strokeStyle = GOLD_LIGHT; ctx.beginPath(); ctx.arc(lens.x, lens.y, r + 1.5, 0, 6.2832); ctx.stroke();
+  ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(60,40,0,.55)'; ctx.beginPath(); ctx.arc(lens.x, lens.y, r + 7.5, 0, 6.2832); ctx.stroke();
+  ctx.restore();
+}
+function callouts(pick, lv, r){
+  let ux = 0, uy = 0; for (const [c] of pick) { ux += c.dx; uy += c.dy; }
+  let L = Math.hypot(ux, uy) || 1; ux /= L; uy /= L;
+  const px = -uy, py = ux, dist = r + 64, gapY = 30;
+  const pts = pick.map(([c, v]) => ({c, v, X: c.x*lv.k+lv.x, Y: c.y*lv.k+lv.y}));
+  pts.sort((p, q) => (p.X*px + p.Y*py) - (q.X*px + q.Y*py));
+  const n = pts.length, right = ux >= -0.2;
+  let prev = null;
+  pts.forEach((p, i) => {
+    let ax = lens.x + ux*dist + px*(i-(n-1)/2)*gapY, ay = lens.y + uy*dist + py*(i-(n-1)/2)*gapY;
+    let pills = pillsFor(p);
+    if (pills[0][0] === prev) pills = pills.slice(1); else prev = pills[0][0]; // nom de commune une seule fois
+    ctx.font = '500 12px "IBM Plex Mono", monospace';
+    const widths = pills.map(t => ctx.measureText(t[0]).width + 16), tot = widths.reduce((s,w) => s+w+4, 0);
+    ax = Math.max(right ? 8 : tot + 8, Math.min(W - (right ? tot + 8 : 8), ax)); ay = Math.max(16, Math.min(H - 16, ay));
+    // trait de rappel : du point dans la loupe jusqu'à l'étiquette
+    ctx.strokeStyle = 'rgba(20,48,58,.75)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(p.X, p.Y); ctx.lineTo(ax, ay); ctx.stroke();
+    ctx.fillStyle = C['--ink']; ctx.beginPath(); ctx.arc(p.X, p.Y, 2.6, 0, 6.2832); ctx.fill();
+    let x = right ? ax + 4 : ax - 4 - tot;
+    pills.forEach(([t, bg, fg], j) => {
+      const w = widths[j];
+      ctx.save(); ctx.translate(x, ay); ctx.fillStyle = bg; roundRect(0, -11, w, 22, 11); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = fg; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(t, 8, 1); ctx.restore();
+      x += w + 4;
+    });
+  });
+}
+function pillsFor(p){
+  const v = p.v, rec = st.mode === 'recul', com = (nearestFine(p.c.x, p.c.y) || {}).com || '';
+  const name = [com, 'rgba(251,248,241,.95)', C['--ink']];
+  if (st.viz === 'color') { const s = p.c; return [name, [s.r2 ? '−' + fmt(s.r2,1) + ' m/an' : s.a2 ? '+' + fmt(s.a2,1) + ' m/an' : 'stable', '#fff', C['--ink']]]; }
+  const A = rec ? ['#fde3c2', '#7a4a12'] : ['#d9f0e6', '#0d5240'], B = rec ? ['#f7cdc4', '#7a1d10'] : ['#bfe5d4', '#0a3d30'];
+  if (v.stack) {
+    const out = [name];
+    if (v.early >= 0.5) out.push([Math.round(v.early) + ' m', ...A]);
+    if (v.recent >= 0.5) out.push([Math.round(v.recent) + ' m', ...B]);
+    return out;
+  }
+  return [name, [fmt(v.total, 2) + ' m/an', ...(st.per === '0' ? A : B)]];
+}
+function roundRect(x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+
+/* ---------- Étiquettes ---------- */
+let placed = [];
+const free = (x0,y0,x1,y1) => { for (const b of placed) if (x0 < b[2] && x1 > b[0] && y0 < b[3] && y1 > b[1]) return false; placed.push([x0,y0,x1,y1]); return true; };
+function labelsSea(){
+  const v = view, z = v.k/fitK; if (z >= 1.8) return;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.font = 'italic 400 15px Spectral, Georgia, serif';
+  for (const [n, lon, lat, rot] of SEAS) { const [ux, uy] = ll2u(lon, lat); ctx.save(); ctx.translate(ux*v.k+v.x, uy*v.k+v.y); ctx.rotate(rot); spaced(n, 0, 0, 3.5); ctx.restore(); }
+}
+function labelsZones(){
+  const v = view, z = v.k/fitK; if (z >= 3) return;
+  ctx.textBaseline = 'middle';
+  const act = hiZone >= 0 ? hiZone : openZone;
+  D.zones.forEach((zz, i) => {
+    const a = zoneAnchor[i], off = 66 + 16*Math.min(2, z), X = a[0]*v.k+v.x + a[2]*off, Y = a[1]*v.k+v.y + a[3]*off*0.7;
+    const on = i === act;
+    ctx.font = `italic ${on ? 500 : 400} ${on ? 15 : 13}px Spectral, Georgia, serif`;
+    const w = ctx.measureText(zz.name).width, left = a[2] >= 0, x0 = left ? X : X - w;
+    if (!free(x0-4, Y-10, x0+w+4, Y+10) && !on) return;
+    ctx.textAlign = left ? 'left' : 'right';
+    ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(214,236,236,.85)'; ctx.strokeText(zz.name, X, Y);
+    ctx.fillStyle = on ? C['--ink'] : C['--sea-ink']; ctx.fillText(zz.name, X, Y);
+  });
+  ctx.textAlign = 'center';
+}
+function labelsLand(){
+  const v = view, z = v.k/fitK, maxRank = z < 1.4 ? 1 : z < 3 ? 2 : 3;
+  ctx.textBaseline = 'middle';
+  for (const [n, lon, lat, rank] of TOWNS) {
+    if (rank > maxRank) continue;
+    const [ux, uy] = ll2u(lon, lat), X = ux*v.k+v.x, Y = uy*v.k+v.y;
+    if (X < -50 || Y < -20 || X > W+50 || Y > H+20) continue;
+    const size = rank === 1 ? 13 : rank === 2 ? 12 : 11;
+    ctx.font = `${rank === 1 ? 600 : 500} ${size}px "IBM Plex Sans", system-ui, sans-serif`;
+    const w = ctx.measureText(n).width, right = ux < D.W*0.55, tx = right ? X + 7 : X - 7, x0 = right ? tx : tx - w;
+    if (!free(x0-3, Y-size/2-2, x0+w+3, Y+size/2+2)) continue;
+    ctx.beginPath(); ctx.arc(X, Y, rank === 1 ? 3.6 : 2.8, 0, 6.2832); ctx.fillStyle = C['--ink']; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#fff'; ctx.stroke();
+    ctx.textAlign = right ? 'left' : 'right';
+    ctx.lineWidth = 3.5; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(246,240,225,.92)'; ctx.strokeText(n, tx, Y);
+    ctx.fillStyle = C['--ink']; ctx.fillText(n, tx, Y);
+  }
+  ctx.textAlign = 'center';
+}
+function spaced(t, x, y, sp){
+  const ws = [...t].map(c => ctx.measureText(c).width), tot = ws.reduce((a,b) => a+b, 0) + sp*(t.length-1);
+  let cx = x - tot/2; ctx.textAlign = 'left'; [...t].forEach((c,i) => { ctx.fillText(c, cx, y); cx += ws[i] + sp; }); ctx.textAlign = 'center';
+}
+let zoneAnchor = [];
+
+/* ---------- Légende ---------- */
+function legend(){
+  const el = document.getElementById('legend');
+  if (st.viz === 'color') {
+    const per = st.per === '0' ? '1950–2020' : '2000–2020';
+    el.innerHTML = `<div class="row"><b>Classes INEC, ${per}</b></div>
+      <div class="row"><span style="min-width:52px">Recul</span><div><div class="ramp">${['--r1','--r2','--r3','--r4'].map(c => `<i style="background:var(${c})"></i>`).join('')}</div><div class="ticks"><span>0,1</span><span>0,5</span><span>1,5</span><span>3 m/an</span></div></div></div>
+      <div class="row"><span style="min-width:52px">Avancée</span><div class="ramp">${['--g1','--g2','--g3'].map(c => `<i style="background:var(${c})"></i>`).join('')}</div></div>
+      <div class="row extra"><span class="sw" style="height:8px;background:var(--c-np)"></span>Stable <span class="sw" style="height:8px;background:var(--c-works)"></span>Ouvrages <span class="sw" style="height:8px;background:var(--c-port)"></span>Port</div>
+      <div class="note extra">Chaque tronçon prend la couleur de sa tendance dominante. En zoomant, on descend jusqu’au profil de 50 m.</div>`;
+  } else {
+    const r = st.mode === 'recul', A = r ? '--long' : '--gain-long', B = r ? '--recent' : '--gain', verb = r ? 'perdus' : 'gagnés';
+    if (st.per === 'both') el.innerHTML = `<div class="row"><b>Mètres de côte ${verb} depuis 1950</b></div>
+      <div class="row"><span class="sw" style="height:8px;background:var(${A})"></span>de 1950 à 2000 <span class="sw" style="height:8px;background:var(${B})"></span>de 2000 à 2020</div>
+      <div class="row extra"><span class="scl" id="lg-scale" style="background:var(${B})"></span>= 20 m · pointillés au-delà de 80 m</div>
+      <div class="note extra">Les deux parts s’additionnent : la longueur totale donne le ${r ? 'recul' : 'gain'} depuis 1950.</div>`;
+    else el.innerHTML = `<div class="row"><b>${r ? 'Recul' : 'Avancée'} moyen ${st.per === '0' ? '1950–2020' : '2000–2020'}</b></div>
+      <div class="row extra"><span class="scl" id="lg-scale" style="background:var(${st.per === '0' ? A : B})"></span>= 1 m/an · pointillés au-delà de 2,5 m/an</div>`;
+  }
+  document.getElementById('g-mode').classList.toggle('off', st.viz === 'color');
+}
+
+/* ---------- Interactions ---------- */
+function zoomAt(f, px, py){ flight = null; const nk = Math.max(fitK*0.7, Math.min(fitK*90, view.k*f)); f = nk/view.k; view.x = px-(px-view.x)*f; view.y = py-(py-view.y)*f; view.k = nk; redraw(); }
+const pts = new Map(); let moved = false, pinch0 = null;
+cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId,[e.offsetX,e.offsetY]); moved = false; flight = null; if (pts.size === 2) { const [a,b] = [...pts.values()]; pinch0 = Math.hypot(a[0]-b[0],a[1]-b[1]); } });
+cv.addEventListener('pointermove', e => {
+  if (pts.has(e.pointerId)) {
+    const p = pts.get(e.pointerId), dx = e.offsetX-p[0], dy = e.offsetY-p[1];
+    if (Math.abs(dx)+Math.abs(dy) > 2) { moved = true; cv.classList.add('drag'); lens.show = false; }
+    pts.set(e.pointerId,[e.offsetX,e.offsetY]);
+    if (pts.size === 1) { view.x += dx; view.y += dy; }
+    else if (pts.size === 2) { const [a,b] = [...pts.values()], d = Math.hypot(a[0]-b[0],a[1]-b[1]); if (pinch0) zoomAt(d/pinch0,(a[0]+b[0])/2,(a[1]+b[1])/2); pinch0 = d; }
+    tip.hidden = true; redraw(); return;
+  }
+  const mouse = e.pointerType === 'mouse';
+  if (mouse && lens.on) { aimLens(e.offsetX, e.offsetY); lens.show = true; cv.classList.add('fish'); } else cv.classList.remove('fish');
+  const h = pick(e.offsetX, e.offsetY), overview = view.k/fitK < 2.4;
+  const z = overview && h ? h.z : -1; if (z !== hiZone) hiZone = z;
+  if (h && overview) { tip.hidden = false; tip.style.left = e.offsetX+'px'; tip.style.top = (e.offsetY - (lens.show ? lens.r + 8 : 0))+'px'; const zz = D.zones[h.z]; tip.innerHTML = `<b>${esc(zz.name)}</b> · ${pc(zz.p2)} en recul depuis 2000 · cliquez pour zoomer`; }
+  else if (h && !lens.show) { tip.hidden = false; tip.style.left = e.offsetX+'px'; tip.style.top = e.offsetY+'px'; tip.innerHTML = tipHTML(h); }
+  else tip.hidden = true;
+  redraw();
+});
+const end = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch0 = null; if (!pts.size) cv.classList.remove('drag'); };
+cv.addEventListener('pointerup', e => {
+  const m = moved; end(e); if (m) return;
+  if (e.pointerType !== 'mouse' && lens.on) { aimLens(e.offsetX, e.offsetY, true); lens.show = true; }
+  const h = pick(e.offsetX, e.offsetY);
+  if (h && view.k/fitK < 2.4) { toggleZone(h.z, true); return; }
+  let s = null;
+  if (h) s = nearestFine(h.x, h.y);
+  else if (lens.show) { const mx = (e.offsetX-view.x)/view.k, my = (e.offsetY-view.y)/view.k, f = nearestFine(mx, my); if (f && Math.hypot(f.x-mx, f.y-my) < lens.r/view.k) s = f; }
+  sel = s; showDetail(s); redraw();
+});
+cv.addEventListener('pointercancel', end);
+cv.addEventListener('pointerleave', () => { hiZone = -1; lens.show = false; tip.hidden = true; redraw(); });
+cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY*0.0018), e.offsetX, e.offsetY); }, {passive:false});
+document.getElementById('zin').onclick = () => zoomAt(1.6, W/2, H/2);
+document.getElementById('zout').onclick = () => zoomAt(1/1.6, W/2, H/2);
+document.getElementById('zreset').onclick = () => { if (openZone >= 0) toggleZone(openZone); else flyTo([0,0,D.W,D.H], 0.95); };
+document.getElementById('fishbtn').onclick = e => { lens.on = !lens.on; e.currentTarget.setAttribute('aria-pressed', lens.on); if (!lens.on) cv.classList.remove('fish'); redraw(); };
+for (const [id, key] of [['g-viz','viz'],['g-mode','mode'],['g-per','per']]) {
+  document.getElementById(id).addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return; st[key] = b.dataset.v;
+    document.querySelectorAll('#'+id+' button').forEach(x => x.setAttribute('aria-pressed', x === b));
+    legend(); redraw();
+  });
+}
+function nearestFine(x, y){ let b = null, bd = 1e9; for (const s of D.fine) { const d = (s.x-x)**2 + (s.y-y)**2; if (d < bd) { bd = d; b = s; } } return b; }
+function pick(x, y){
+  let best = null, bd = view.k/fitK < 2.4 ? 16 : 11;
+  for (const [ax,ay,bx,by,c] of hits) {
+    const vx = bx-ax, vy = by-ay, l2 = vx*vx+vy*vy || 1, t = Math.max(0, Math.min(1, ((x-ax)*vx+(y-ay)*vy)/l2));
+    const d = Math.hypot(x-(ax+t*vx), y-(ay+t*vy)); if (d < bd) { bd = d; best = c; }
+  }
+  return best;
+}
+function tipHTML(c){
+  const f = nearestFine(c.x, c.y), v = value(c), rec = st.mode === 'recul';
+  if (st.viz === 'color') return `<b>${esc(f.com)}</b> · recul max 2000–2020 ${c.r2 ? fmt(c.r2)+' m/an' : '–'} · avancée max ${c.a2 ? fmt(c.a2)+' m/an' : '–'}`;
+  if (v.stack) return `<b>${esc(f.com)}</b> · ${Math.round(v.total)} m ${rec ? 'perdus' : 'gagnés'} depuis 1950, dont ${Math.round(v.recent)} m depuis 2000`;
+  return `<b>${esc(f.com)}</b> · ${fmt(v.total)} m/an`;
+}
+function showDetail(s){
+  if (!s) { detail.hidden = true; return; }
+  const row = (lab, P) => { const y = s['y'+P], yrs = y[0] && y[1] ? y[0]+'–'+y[1] : '–';
+    return `<tr><td>${lab}<br><span class="small">photos ${yrs}</span></td><td class="v">${s['r'+P] ? fmt(s['r'+P])+' m/an' : '–'}</td><td class="v">${s['m'+P] != null ? '≈ '+Math.round(s['m'+P])+' m' : '–'}</td><td class="v">${s['a'+P] ? fmt(s['a'+P])+' m/an' : '–'}</td></tr>`; };
+  const c = s.c2, mixed = s.nr2 && c[1];
+  detail.innerHTML = `<button class="close" aria-label="Fermer">×</button>
+    <div><h3>${esc(s.com)}</h3><div class="small">${esc(D.zones[s.z].name)} · ${esc(s.geo)} · ≈ ${s.n*50} m de côte</div></div>
+    <table><thead><tr><th>Période</th><th class="r">Recul max</th><th class="r">Recul total</th><th class="r">Avancée max</th></tr></thead><tbody>${row('1950–2020','0')}${row('2000–2020','2')}</tbody></table>
+    <div class="small">Sur 2000–2020, ${s.n} profils : ${s.nr2} en recul, ${c[1]} en avancée, ${c[2]} non perceptibles${c[3]?', '+c[3]+' avec ouvrages':''}${c[4]?', '+c[4]+' en port':''}${c[5]?', '+c[5]+' sans donnée':''}.${mixed ? ' Le sable se déplace le long du tronçon : une partie recule, une autre avance.' : ''}</div>
+    <div class="id">INSEE ${esc(s.insee)} · ${esc(s.id)}</div>`;
+  detail.hidden = false;
+  detail.querySelector('.close').onclick = () => { sel = null; detail.hidden = true; redraw(); };
+}
+
+/* ---------- Démarrage ---------- */
+function ringPath(rs){ const p = new Path2D(); for (const r of rs) { p.moveTo(r[0],r[1]); for (let i=2;i<r.length;i+=2) p.lineTo(r[i],r[i+1]); p.closePath(); } return p; }
+new ResizeObserver(resize).observe(main);
+fetch('data.json').then(r => r.json()).then(d => {
+  D = d; landP = ringPath(D.outline); ringP = D.rings.map(ringPath);
+  zoneAnchor = D.zones.map((z,i) => { let x=0,y=0,dx=0,dy=0,n=0; for (const s of D.coarse) if (s.z === i) { x+=s.x; y+=s.y; dx+=s.dx; dy+=s.dy; n++; } const L = Math.hypot(dx,dy)||1; return [x/n, y/n, dx/L, dy/L]; });
+  buildChunks(); buildPanel(); legend();
+  document.getElementById('loading').hidden = true;
+  fitK = 1; resize();
+  if (document.fonts) document.fonts.ready.then(redraw);
+}).catch(() => { document.getElementById('loading').textContent = 'Les données n’ont pas pu être chargées. Rechargez la page.'; });
+})();
+</script>
