@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Spectral:ital,wght@1,400;1,500&display=swap">
 <style>
 /* Layout : panneau de lecture fixe à gauche (zones, sources), carte plein cadre à droite.
-   Une loupe dorée suit la souris, grossit la côte et sort les valeurs en étiquettes.
+   Un anneau doré suit la souris : la côte qu'il touche ou frôle grossit contre lui, avec ses étiquettes.
    Thème de jour unique, choisi volontairement. Étiquettes en italique pour la mer et les régions, comme sur une carte marine. */
 :root{
   color-scheme: light;
@@ -37,6 +37,9 @@ h1{font-family:var(--f-display);font-weight:800;font-size:2rem;line-height:1;let
 h1 span{color:var(--recent)}
 p{margin:0}
 .lede{color:#34505a;font-size:.92rem}
+.home{display:inline-block;margin:0 0 .6rem;font-family:var(--f-data);font-size:.72rem;color:var(--muted);text-decoration:none}
+.home:hover{color:var(--ink)}
+.home[hidden]{display:none}
 .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:4px}
 .kpi b{display:block;font-family:var(--f-display);font-weight:800;font-size:1.45rem;line-height:1;font-variant-numeric:tabular-nums}
 .kpi span{display:block;font-size:.72rem;color:var(--muted);line-height:1.3;margin-top:4px}
@@ -131,6 +134,7 @@ canvas.drag{cursor:grabbing}
 <div class="app">
   <aside>
     <header class="pad">
+      <a class="home" id="home" href="../../#outils" hidden>← BukaLab · outils</a>
       <p class="eyebrow">Corse · 1950 → 2020 · Cerema</p>
       <h1>Le recul du littoral <span>corse</span></h1>
       <p class="lede">Soixante-dix ans de photos aériennes montrent où la côte recule. Sur la carte, plus un trait est long, plus le recul est rapide. Promenez la loupe sur la côte pour lire les valeurs.</p>
@@ -197,6 +201,8 @@ canvas.drag{cursor:grabbing}
 
 <script>
 (() => {
+// ouverte seule depuis le site BukaLab (…/outils/erosion-corse/) : lien de retour vers l'onglet Outils
+if (window.top === window.self && location.pathname.includes('/outils/')) document.getElementById('home').hidden = false;
 const R = 20037508.342789244;
 const cv = document.getElementById('cv'), ctx = cv.getContext('2d'), main = document.getElementById('map');
 const tip = document.getElementById('tip'), detail = document.getElementById('detail');
@@ -210,8 +216,8 @@ const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':
 let D, W = 0, H = 0, dpr = 1, fitK = 1, view = {k:1,x:0,y:0}, flight = null;
 const st = {viz:'bars', mode:'recul', per:'both'};
 let sel = null, hits = [], hiZone = -1, openZone = -1;
-// loupe : petit cercle doré qui suit la souris, grossit la côte et sort les valeurs en étiquettes
-const lens = {on:true, show:false, x:0, y:0, mx:0, my:0, r:50, mag:4, amt:0, t0:0, from:0};
+// loupe : anneau doré qui suit la souris ; ce qu'il touche ou frôle grossit contre lui, avec ses étiquettes
+const lens = {on:true, show:false, x:0, y:0, mx:0, my:0, r:42, reach:45, mag:2, amt:0, t0:0, from:0};
 const GOLD = '#b07d12', GOLD_LIGHT = '#e6c46a';
 const LEADS = {
   plaine: "Côte basse et sableuse : des lidos séparent la mer des étangs de Diana et d’Urbino, entre les embouchures du Tavignano et du Fium’Orbu. C’est ici que la Corse perd le plus de terrain.",
@@ -350,10 +356,10 @@ function buildChunks(){
   }
 }
 function summarize(c){
-  const S = D.strip; let x=0, y=0, dx=0, dy=0;
+  const S = D.strip; let dx=0, dy=0;
   c.r0 = c.r2 = c.a0 = c.a2 = 0; c.sr = [0,0]; c.sa = [0,0]; let br = -1, ba = -1;
   for (const i of c.own) {
-    const s = S[i]; x += s[0]; y += s[1]; dx += s[5]; dy += s[6];
+    const s = S[i]; dx += s[5]; dy += s[6];
     if (s[3] < 0) c.r2 = Math.max(c.r2, -s[3]); if (s[3] > 0) c.a2 = Math.max(c.a2, s[3]);
     if (s[4] < 0) c.r0 = Math.max(c.r0, -s[4]); if (s[4] > 0) c.a0 = Math.max(c.a0, s[4]);
     // empilement : distance perdue (ou gagnée) 1950-2000, puis 2000-2020, pour le profil le plus touché
@@ -362,9 +368,49 @@ function summarize(c){
     const ta = s[9] > 0 ? s[9] : 0, ra = s[8] > 0 ? s[8] : 0, totA = Math.max(ta, ra);
     if (totA > ba) { ba = totA; c.sa = [Math.max(0, ta - ra), ra]; }
   }
-  const n = c.own.length, L = Math.hypot(dx, dy) || 1;
-  c.x = x/n; c.y = y/n; c.dx = dx/L; c.dy = dy/L;
+  // la barre part d'un vrai point de côte (le profil du milieu, recalé sur le contour par scripts/orient.py)
+  const n = c.own.length, m = S[c.own[(n - 1) >> 1]];
+  c.x = m[0]; c.y = m[1];
+  [c.dx, c.dy] = seaDir(c, dx, dy, m);
   c.col2 = chunkColor(c.own, '2'); c.col0 = chunkColor(c.own, '0');
+}
+// direction d'une barre : perpendiculaire à la côte et vers la mer, sans traverser de terre près de sa base.
+// Essaie la direction moyenne du tronçon, puis celle du profil du milieu, puis celle de chaque profil,
+// puis la plus petite rotation qui sort en mer. Sonde jusqu'à 5 unités (~370 m) le long de la barre.
+// test « sur terre ? » par lancer de rayon, avec les arêtes du contour rangées par bandes horizontales (rapide)
+const PROBES = [0.3, 0.8, 1.5, 3, 5], ROW = 2;
+let landRows = null;
+function buildLandIndex(){
+  landRows = [];
+  for (const r of D.outline) {
+    const n = r.length/2;
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n, x1 = r[2*i], y1 = r[2*i+1], x2 = r[2*j], y2 = r[2*j+1];
+      if (y1 === y2) continue;
+      for (let b = Math.floor(Math.min(y1, y2)/ROW), e = Math.floor(Math.max(y1, y2)/ROW); b <= e; b++) (landRows[b] ||= []).push(x1, y1, x2, y2);
+    }
+  }
+}
+function inLand(x, y){
+  const row = landRows[Math.floor(y/ROW)]; if (!row) return false;
+  let c = false;
+  for (let i = 0; i < row.length; i += 4) { const y1 = row[i+1], y2 = row[i+3]; if ((y1 > y) !== (y2 > y) && x < row[i] + (y - y1)*(row[i+2] - row[i])/(y2 - y1)) c = !c; }
+  return c;
+}
+function landHits(x, y, dx, dy){ let k = 0; for (const d of PROBES) if (inLand(x + dx*d, y + dy*d)) k++; return k; }
+function seaDir(c, sx, sy, m){
+  const S = D.strip, x = m[0], y = m[1], L = Math.hypot(sx, sy), cands = [];
+  if (L > 0.3*c.own.length) cands.push([sx/L, sy/L]);
+  cands.push([m[5], m[6]]);
+  for (const i of c.own) cands.push([S[i][5], S[i][6]]);
+  let best = null, bk = 1e9;
+  for (const d of cands) { const k = landHits(x, y, d[0], d[1]); if (k === 0) return d; if (k < bk) { bk = k; best = d; } }
+  const a0 = Math.atan2(cands[0][1], cands[0][0]);
+  for (let s = 1; s <= 24; s++) for (const sg of [1, -1]) {
+    const a = a0 + sg*s*Math.PI/36, d = [Math.cos(a), Math.sin(a)];
+    if (landHits(x, y, d[0], d[1]) === 0) return d;
+  }
+  return best;
 }
 function chunkColor(idx, P){
   const S = D.strip, k = P === '2' ? 3 : 4; let nr = 0, na = 0, nn = 0, nw = 0, np = 0, nm = 0; const rv = [], av = [];
@@ -419,40 +465,49 @@ function drawBars(v, isDim, record){
   const w = Math.max(2.5, Math.min(record ? 18 : 9, Lv.sp*0.75)), PR = pxRate(k), PM = pxMetre(k), GAP = 2.5;
   const rec = st.mode === 'recul';
   const cA = rec ? C['--long'] : C['--gain-long'], cB = rec ? C['--recent'] : C['--gain'];
-  const groups = [[], []]; // tronçons atténués, puis actifs
+  const groups = [[], []], boosted = []; // tronçons atténués, actifs, puis grossis par la loupe
   for (const c of list) {
     const val = value(c); if (!val.total) continue;
     const X = c.x*k+v.x, Y = c.y*k+v.y; if (X < -250 || Y < -250 || X > W+250 || Y > H+250) continue;
-    const bx = X + c.dx*GAP, by = Y + c.dy*GAP;
+    const dim = isDim(c.z), f = record && !dim ? lensF(X, Y) : 0, s = 1 + (lens.mag - 1)*f;
+    const bx = X + c.dx*GAP*s, by = Y + c.dy*GAP*s;
     let L, L1;
     if (val.stack) { L = Math.min(val.total, CAPM)*PM; L1 = L*val.early/val.total; }
     else { L = Math.min(val.total, CAP)*PR; L1 = st.per === '0' ? L : 0; }
+    L *= s; L1 *= s;
     const over = val.stack ? val.total > CAPM : val.total > CAP;
-    groups[isDim(c.z) ? 0 : 1].push([bx, by, c.dx, c.dy, L, L1, over, c]);
-    if (record && !isDim(c.z)) hits.push([bx, by, bx+c.dx*L, by+c.dy*L, c]);
+    const b = [bx, by, c.dx, c.dy, L, L1, over, c, f, val];
+    if (f > 0.02) boosted.push(b); else groups[dim ? 0 : 1].push(b);
+    if (record && !dim) hits.push([bx, by, bx+c.dx*L, by+c.dy*L, c]);
   }
   ctx.lineCap = 'butt';
-  groups.forEach((g, gi) => {
-    ctx.globalAlpha = gi ? 1 : 0.2;
+  const paint = (g, lw, alpha) => {
+    ctx.globalAlpha = alpha;
     const seg = (from, to, col, lw) => { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); for (const b of g) { const a = from(b), e = to(b); if (e <= a) continue; ctx.moveTo(b[0]+b[2]*a, b[1]+b[3]*a); ctx.lineTo(b[0]+b[2]*e, b[1]+b[3]*e); } ctx.stroke(); };
-    seg(() => -1, b => b[4] + 1, 'rgba(255,255,255,.9)', w + 2);              // liseré
-    seg(() => 0, b => b[5], cA, w);                                            // 1950-2000 (ou 1950-2020 seul)
-    seg(b => st.per === 'both' && b[5] > 0 ? b[5] + Math.min(1.5, (b[4]-b[5])*0.3) : b[5], b => b[4], cB, w); // 2000-2020
-    ctx.setLineDash([3,3]); ctx.lineWidth = Math.max(1.5, w*0.5); ctx.strokeStyle = st.per === '0' ? cA : cB; ctx.beginPath();
+    seg(() => -1, b => b[4] + 1, 'rgba(255,255,255,.9)', lw + 2);             // liseré
+    seg(() => 0, b => b[5], cA, lw);                                           // 1950-2000 (ou 1950-2020 seul)
+    seg(b => st.per === 'both' && b[5] > 0 ? b[5] + Math.min(1.5, (b[4]-b[5])*0.3) : b[5], b => b[4], cB, lw); // 2000-2020
+    ctx.setLineDash([3,3]); ctx.lineWidth = Math.max(1.5, lw*0.5); ctx.strokeStyle = st.per === '0' ? cA : cB; ctx.beginPath();
     for (const b of g) if (b[6]) { const e = b[4]; ctx.moveTo(b[0]+b[2]*e, b[1]+b[3]*e); ctx.lineTo(b[0]+b[2]*(e+14), b[1]+b[3]*(e+14)); }
     ctx.stroke(); ctx.setLineDash([]);
-  });
+  };
+  paint(groups[0], w, 0.2); paint(groups[1], w, 1);
+  // les tronçons proches de l'anneau, du moins grossi au plus grossi (le plus proche passe devant)
+  boosted.sort((p, q) => p[8] - q[8]);
+  for (const b of boosted) paint([b], Math.min(22, w*(1 + 0.6*b[8])), 1);
   ctx.globalAlpha = 1;
+  if (record && boosted.length) lensLabels(boosted.map(b => ({c:b[7], v:b[9], f:b[8], x:b[0]+b[2]*(b[4] + (b[6] ? 16 : 0)), y:b[1]+b[3]*(b[4] + (b[6] ? 16 : 0)), dx:b[2], dy:b[3], rank:b[9].total})));
   if (record) { const sb = document.getElementById('lg-scale'); if (sb) sb.style.width = (st.per === 'both' ? 20*PM : PR).toFixed(0)+'px'; }
 }
 function drawColor(v, isDim, record){
   const k = v.k, Lv = level(k, 3), list = chunks[Lv.N], S = D.strip, P = st.per === '0' ? '0' : '2';
-  const base = Math.max(4, Math.min(14, 3 + k*0.8)), byCol = new Map(), dimL = [];
+  const base = Math.max(4, Math.min(14, 3 + k*0.8)), byCol = new Map(), dimL = [], boosted = [];
   for (const c of list) {
     const X = c.x*k+v.x, Y = c.y*k+v.y; if (X < -300 || Y < -300 || X > W+300 || Y > H+300) continue;
     const pts = c.idx.map(i => [S[i][0]*k+v.x, S[i][1]*k+v.y]); if (pts.length === 1) pts.push([pts[0][0]+0.5, pts[0][1]]);
-    const it = {pts, col: C['--'+c['col'+P]]};
-    if (isDim(c.z)) dimL.push(it); else { if (!byCol.has(it.col)) byCol.set(it.col, []); byCol.get(it.col).push(it); }
+    const it = {pts, col: C['--'+c['col'+P]], c, X, Y, f: 0};
+    if (isDim(c.z)) dimL.push(it);
+    else { it.f = record ? lensF(X, Y) : 0; if (it.f > 0.02) boosted.push(it); else { if (!byCol.has(it.col)) byCol.set(it.col, []); byCol.get(it.col).push(it); } }
     if (record && !isDim(c.z)) hits.push([X, Y, X, Y, c]);
   }
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -461,64 +516,74 @@ function drawColor(v, isDim, record){
   ctx.globalAlpha = 1; ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = base + 3;
   for (const arr of byCol.values()) for (const it of arr) line(it);
   ctx.lineWidth = base; for (const [col, arr] of byCol) { ctx.strokeStyle = col; for (const it of arr) line(it); }
+  // tronçons proches de l'anneau : épaissis
+  boosted.sort((p, q) => p.f - q.f);
+  for (const it of boosted) { const lw = base*(1 + (lens.mag - 1)*it.f); ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = lw + 3; line(it); ctx.strokeStyle = it.col; ctx.lineWidth = lw; line(it); }
+  if (record && boosted.length) lensLabels(boosted.map(it => { const off = base*(1 + (lens.mag - 1)*it.f)/2 + 6; return {c:it.c, v:null, f:it.f, x:it.X + it.c.dx*off, y:it.Y + it.c.dy*off, dx:it.c.dx, dy:it.c.dy, rank:it.f}; }));
 }
 
 /* ---------- Loupe ---------- */
 // aimantée : si la souris passe près de la côte, la loupe se pose sur le point de côte le plus proche
 function aimLens(x, y, jump){
-  let best = null, bd = 70*70;
+  let best = null, bd = 30*30;
   const list = chunks[4];
   for (const c of list) { const X = c.x*view.k+view.x, Y = c.y*view.k+view.y, d = (X-x)**2 + (Y-y)**2; if (d < bd) { bd = d; best = [X, Y]; } }
   const [tx, ty] = best || [x, y];
   lens.mx = tx; lens.my = ty;
   if (jump || lens.amt < 0.05) { lens.x = tx; lens.y = ty; }
 }
-function drawLens(){
-  const a = lens.amt, r = lens.r*(0.6 + 0.4*a), k2 = view.k*lens.mag;
-  const mx = (lens.x-view.x)/view.k, my = (lens.y-view.y)/view.k, lv = {k:k2, x: lens.x - mx*k2, y: lens.y - my*k2};
-  // valeurs sous la loupe
-  const rr = r/k2, cand = [];
-  for (const c of chunks[4]) { const d = Math.hypot(c.x-mx, c.y-my); if (d < rr*0.95) { const v = value(c); if (st.viz === 'bars' ? v.total > 0 : true) cand.push([c, v, d]); } }
-  cand.sort((p, q) => st.viz === 'bars' ? q[1].total - p[1].total : p[2] - q[2]);
-  const pick = cand.slice(0, 4);
-  // contenu grossi
-  ctx.save(); ctx.globalAlpha = a;
-  ctx.beginPath(); ctx.arc(lens.x, lens.y, r, 0, 6.2832); ctx.save(); ctx.shadowColor = 'rgba(10,30,40,.45)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 6; ctx.fillStyle = '#cfe8e6'; ctx.fill(); ctx.restore();
-  ctx.save(); ctx.clip(); background(lv); if (st.viz === 'color') drawColor(lv, () => false, false); else drawBars(lv, () => false, false); ctx.restore();
-  // traits de rappel et étiquettes
-  if (pick.length && a > 0.6) callouts(pick, lv, r);
-  // monture dorée
-  ctx.lineWidth = 7; ctx.strokeStyle = GOLD; ctx.beginPath(); ctx.arc(lens.x, lens.y, r + 3.5, 0, 6.2832); ctx.stroke();
-  ctx.lineWidth = 1.5; ctx.strokeStyle = GOLD_LIGHT; ctx.beginPath(); ctx.arc(lens.x, lens.y, r + 1.5, 0, 6.2832); ctx.stroke();
-  ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(60,40,0,.55)'; ctx.beginPath(); ctx.arc(lens.x, lens.y, r + 7.5, 0, 6.2832); ctx.stroke();
-  ctx.restore();
+// influence de la loupe sur un point écran : 1 dans l'anneau et contre lui, puis décroît jusqu'à lens.reach au-delà
+function lensF(X, Y){
+  if (lens.amt < 0.02) return 0;
+  const d = Math.hypot(X - lens.x, Y - lens.y), o = d <= lens.r ? 0 : (d - lens.r)/lens.reach;
+  if (o >= 1) return 0;
+  const e = 1 - o; return lens.amt*e*e*(3 - 2*e);
 }
-function callouts(pick, lv, r){
-  let ux = 0, uy = 0; for (const [c] of pick) { ux += c.dx; uy += c.dy; }
-  let L = Math.hypot(ux, uy) || 1; ux /= L; uy /= L;
-  const px = -uy, py = ux, dist = r + 64, gapY = 30;
-  const pts = pick.map(([c, v]) => ({c, v, X: c.x*lv.k+lv.x, Y: c.y*lv.k+lv.y}));
-  pts.sort((p, q) => (p.X*px + p.Y*py) - (q.X*px + q.Y*py));
-  const n = pts.length, right = ux >= -0.2;
-  let prev = null;
-  pts.forEach((p, i) => {
-    let ax = lens.x + ux*dist + px*(i-(n-1)/2)*gapY, ay = lens.y + uy*dist + py*(i-(n-1)/2)*gapY;
-    let pills = pillsFor(p);
-    if (pills[0][0] === prev) pills = pills.slice(1); else prev = pills[0][0]; // nom de commune une seule fois
-    ctx.font = '500 12px "IBM Plex Mono", monospace';
-    const widths = pills.map(t => ctx.measureText(t[0]).width + 16), tot = widths.reduce((s,w) => s+w+4, 0);
-    ax = Math.max(right ? 8 : tot + 8, Math.min(W - (right ? tot + 8 : 8), ax)); ay = Math.max(16, Math.min(H - 16, ay));
-    // trait de rappel : du point dans la loupe jusqu'à l'étiquette
-    ctx.strokeStyle = 'rgba(20,48,58,.75)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(p.X, p.Y); ctx.lineTo(ax, ay); ctx.stroke();
-    ctx.fillStyle = C['--ink']; ctx.beginPath(); ctx.arc(p.X, p.Y, 2.6, 0, 6.2832); ctx.fill();
-    let x = right ? ax + 4 : ax - 4 - tot;
+// étiquettes des tronçons grossis : posées au bout de la barre, taille selon la proximité de l'anneau
+let lensQ = [];
+function lensLabels(items){ lensQ = items; }
+function drawLens(){
+  const a = lens.amt, r = lens.r*(0.6 + 0.4*a);
+  ctx.save(); ctx.globalAlpha = a;
+  // anneau doré : il ne grossit rien à l'intérieur, il désigne
+  ctx.fillStyle = 'rgba(255,248,225,.10)'; ctx.beginPath(); ctx.arc(lens.x, lens.y, r, 0, 6.2832); ctx.fill();
+  ctx.save(); ctx.shadowColor = 'rgba(10,30,40,.35)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 2;
+  ctx.lineWidth = 4; ctx.strokeStyle = GOLD; ctx.beginPath(); ctx.arc(lens.x, lens.y, r, 0, 6.2832); ctx.stroke(); ctx.restore();
+  ctx.lineWidth = 1.2; ctx.strokeStyle = GOLD_LIGHT; ctx.beginPath(); ctx.arc(lens.x, lens.y, r - 1, 0, 6.2832); ctx.stroke();
+  ctx.restore();
+  if (a > 0.5 && lensQ.length) placeLensLabels(lensQ, a);
+  lensQ = [];
+}
+function placeLensLabels(items, a){
+  const cand = items.filter(it => it.f > 0.35 && (it.v ? it.v.total > 0 : true));
+  cand.sort((p, q) => (q.f > 0.85) - (p.f > 0.85) || q.rank - p.rank || q.f - p.f);
+  const boxes = [[lens.x - lens.r, lens.y - lens.r, lens.x + lens.r, lens.y + lens.r]], seen = new Set();
+  let n = 0;
+  ctx.save(); ctx.globalAlpha = a;
+  for (const it of cand) {
+    if (n >= 6) break;
+    let pills = pillsFor(it);
+    if (seen.has(pills[0][0])) pills = pills.slice(1);
+    if (!pills.length) continue;
+    const fs = Math.round(10 + 4*it.f), h = fs + 10, pad = 7;
+    ctx.font = `500 ${fs}px "IBM Plex Mono", monospace`;
+    const widths = pills.map(t => ctx.measureText(t[0]).width + 2*pad), tot = widths.reduce((s, w) => s + w + 4, -4);
+    // l'étiquette prolonge la barre : à droite si la barre part vers la droite, sinon à gauche
+    const right = it.dx >= -0.15;
+    let x0 = right ? it.x + 4 : it.x - 4 - tot, y0 = it.y - h/2 + it.dy*h*0.35;
+    x0 = Math.max(6, Math.min(W - tot - 6, x0)); y0 = Math.max(6, Math.min(H - h - 6, y0));
+    const box = [x0 - 2, y0 - 2, x0 + tot + 2, y0 + h + 2];
+    if (boxes.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
+    boxes.push(box); seen.add(pills[0][0]); n++;
+    let x = x0;
     pills.forEach(([t, bg, fg], j) => {
       const w = widths[j];
-      ctx.save(); ctx.translate(x, ay); ctx.fillStyle = bg; roundRect(0, -11, w, 22, 11); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 1.5; ctx.stroke();
-      ctx.fillStyle = fg; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(t, 8, 1); ctx.restore();
+      ctx.save(); ctx.translate(x, y0); ctx.fillStyle = bg; roundRect(0, 0, w, h, h/2); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = fg; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(t, pad, h/2 + 1); ctx.restore();
       x += w + 4;
     });
-  });
+  }
+  ctx.restore();
 }
 function pillsFor(p){
   const v = p.v, rec = st.mode === 'recul', com = (nearestFine(p.c.x, p.c.y) || {}).com || '';
@@ -637,7 +702,10 @@ cv.addEventListener('pointerup', e => {
   let s = null;
   if (h) s = nearestFine(h.x, h.y);
   else if (lens.show) { const mx = (e.offsetX-view.x)/view.k, my = (e.offsetY-view.y)/view.k, f = nearestFine(mx, my); if (f && Math.hypot(f.x-mx, f.y-my) < lens.r/view.k) s = f; }
-  sel = s; showDetail(s); redraw();
+  sel = s; showDetail(s);
+  // clic dans le vide (mer ou intérieur des terres) : on referme la zone ouverte et on revient à l'île entière
+  if (!s && openZone >= 0) toggleZone(openZone);
+  redraw();
 });
 cv.addEventListener('pointercancel', end);
 cv.addEventListener('pointerleave', () => { hiZone = -1; lens.show = false; tip.hidden = true; redraw(); });
@@ -688,7 +756,7 @@ new ResizeObserver(resize).observe(main);
 fetch('data.json').then(r => r.json()).then(d => {
   D = d; landP = ringPath(D.outline); ringP = D.rings.map(ringPath);
   zoneAnchor = D.zones.map((z,i) => { let x=0,y=0,dx=0,dy=0,n=0; for (const s of D.coarse) if (s.z === i) { x+=s.x; y+=s.y; dx+=s.dx; dy+=s.dy; n++; } const L = Math.hypot(dx,dy)||1; return [x/n, y/n, dx/L, dy/L]; });
-  buildChunks(); buildPanel(); legend();
+  buildLandIndex(); buildChunks(); buildPanel(); legend();
   document.getElementById('loading').hidden = true;
   fitK = 1; resize();
   if (document.fonts) document.fonts.ready.then(redraw);

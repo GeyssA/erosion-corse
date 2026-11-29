@@ -30,6 +30,7 @@ puis ouvrir <http://localhost:8765>.
 2. `scripts/explore2.py` extrait la Corse de chaque période.
 3. Télécharger les contours des communes de Corse (geo.api.gouv.fr, départements 2A et 2B).
 4. `scripts/prep.py` produit `data.json` : contour de l'île, tronçons à plusieurs échelles, profils, zones et statistiques, en Web Mercator.
+5. `py scripts/orient.py data.json` recale chaque profil sur le contour dessiné et l'oriente perpendiculairement à la côte, vers la mer (sans traverser de terre sur ses 110 premiers mètres). À relancer après chaque `prep.py`.
 
 `scripts/tiles.py` téléchargeait des fonds Plan IGN et photos aériennes ; ils ne sont plus utilisés par la page.
 
